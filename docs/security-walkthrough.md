@@ -50,8 +50,7 @@ From `infra/serverless/iam.tf`, `pubsub.tf`, `secrets.tf`, the `function_*.tf` i
 | `fn-build` | Cloud Build of every function, images to the Artifact Registry repository `functions` | `roles/logging.logWriter`, `roles/artifactregistry.writer`, `roles/storage.objectViewer` |
 | `github-plan` | PR workflows and the `build` job of `frontend-deploy` (any workflow of the repository) | `roles/viewer`, `roles/iam.securityReviewer`, `roles/serviceusage.serviceUsageConsumer`, `roles/serviceusage.apiKeysViewer`, custom `helmStateReader` (`container.secrets.get/list`); `roles/storage.objectAdmin` on the state bucket |
 | `github-apply` | jobs of the GitHub environment `{env}`: `terraform-run`, `frontend-deploy` | Scoped admin roles, **no Editor** (`infra/access/main.tf`); `roles/storage.objectAdmin` on the state bucket. The roles: networkAdmin, container.admin, serviceUsageAdmin, serviceAccountAdmin/User, projectIamAdmin, secretmanager.admin, run.admin, cloudfunctions.admin, apigateway.admin, servicemanagement.admin (enables the API Gateway managed service), apiKeysAdmin, storage.admin, monitoring.admin, logging.admin, pubsub.admin, datastore.owner, firebaserules.admin, firebase.admin (also deploys Hosting), identityplatform.admin, artifactregistry.admin. No project-wide serviceAccountTokenCreator |
-| KSA `external-secrets` (Workload Identity) | External Secrets Operator | `roles/secretmanager.secretAccessor` on `arc-github-token`, `arc-github-app-id`, `arc-github-app-installation-id`, `arc-github-app-private-key`, `grafana-admin-password` only |
-| KSA `grafana` (Workload Identity) | Grafana in the cluster | `roles/monitoring.viewer` |
+| KSA `external-secrets` (Workload Identity) | External Secrets Operator | `roles/secretmanager.secretAccessor` on `arc-github-token`, `arc-github-app-id`, `arc-github-app-installation-id`, `arc-github-app-private-key` only |
 | `grafana-run` | Grafana on Cloud Run | `roles/monitoring.viewer`; `roles/secretmanager.secretAccessor` on `grafana-admin-password` and on the `grafana-file-*` secrets. Its only invoker is the IAP service agent ([ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md)). `github-plan` may read the `grafana-file-*` secrets, which hold files of the repository |
 | Team members and instructor (Google accounts, not service accounts) | browser access to Grafana | `roles/iap.httpsResourceAccessor` on the project (`infra/access/monitoring_access.tf`, [ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md)) |
 
@@ -68,7 +67,7 @@ limiting **what** it can do.
 | `discord-client-secret` | serverless | `fn-auth-callback`, at request time | a team member ([serverless.md](serverless.md)) |
 | `hello-greeting` | serverless | `fn-hello` | a team member |
 | `arc-github-app-id`, `arc-github-app-installation-id`, `arc-github-app-private-key`, `arc-github-token` | access (`prevent_destroy`) | External Secrets Operator -> K8s secret `arc-github` in `arc-runners` | an Owner ([infra.md](infra.md)) |
-| `grafana-admin-password` | access (`prevent_destroy`) | External Secrets Operator -> K8s secret `grafana-admin` in `monitoring` | an Owner |
+| `grafana-admin-password` | access (`prevent_destroy`) | Grafana on Cloud Run (`grafana-run`) | an Owner |
 
 Other credentials:
 
@@ -105,15 +104,15 @@ Other credentials:
   - gitleaks: version pinned and checked with SHA-256;
   - Terraform 1.9.8;
   - firebase-tools 15.36.0;
-  - Helm charts `0.9.3`, `2.13.0`, `14.3.1`.
+  - Helm charts `0.9.3`, `2.13.0`;
+  - image `grafana/grafana` `13.3.0`.
 
 ## 5. Network and data
 
 - GKE nodes are private (`enable_private_nodes`), egress through Cloud NAT. The control plane has a
   public endpoint (`enable_private_endpoint = false`), protected by Google authentication.
 - Grafana on Cloud Run has a public HTTPS address behind Identity-Aware Proxy: no `allUsers`
-  invoker, and only the accounts of `monitoring_access.tf` pass. The Grafana of the cluster has no
-  public address (`ClusterIP`) and is reached with `kubectl port-forward`.
+  invoker, and only the accounts of `monitoring_access.tf` pass.
 - Firestore and Cloud Storage are encrypted at rest by Google (default keys).
 - `force_destroy = true` on the buckets is deliberate: the stack must be disposable (destroy
   workflow, #171). Snapshots are kept 30 days at most. Function images are cleaned after 7 days,

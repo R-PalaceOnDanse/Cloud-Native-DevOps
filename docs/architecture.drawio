@@ -14,7 +14,7 @@
           <mxGeometry x="320" y="60" width="980" height="340" as="geometry" />
         </mxCell>
         <mxCell id="zone_foundation" value="FOUNDATION stack (infra/foundation) - Terraform + Helm, applied by terraform-deploy" style="rounded=1;absoluteArcSize=1;arcSize=6;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=13;fontStyle=1;strokeColor=#A8DAB5;fillColor=#E6F4EA;fontColor=#188038;" vertex="1" parent="1">
-          <mxGeometry x="320" y="420" width="1000" height="720" as="geometry" />
+          <mxGeometry x="320" y="420" width="1000" height="870" as="geometry" />
         </mxCell>
         <mxCell id="zone_vpc" value="VPC teampasx-{env}-vpc - subnet teampasx-{env}-vpc-subnet 10.10.0.0/24 (dev) / 10.20.0.0/24 (prd), Private Google Access - secondary ranges pods-range 10.x1.0.0/16, services-range 10.x2.0.0/20" style="rounded=1;absoluteArcSize=1;arcSize=6;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=2;fontSize=10;dashed=1;strokeColor=#34A853;fillColor=none;fontColor=#188038;" vertex="1" parent="1">
           <mxGeometry x="340" y="455" width="960" height="670" as="geometry" />
@@ -91,11 +91,11 @@
         <mxCell id="arc" value="&lt;b&gt;ARC controller + listener&lt;/b&gt;&lt;br&gt;gha-runner-scale-set-controller 0.9.3&lt;br&gt;ns arc-systems, metrics :8080 -&gt; PodMonitoring" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="560" y="600" width="300" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="eso" value="&lt;b&gt;External Secrets Operator&lt;/b&gt; 2.13.0&lt;br&gt;ns external-secrets, KSA external-secrets (WI)&lt;br&gt;-&gt; K8s secrets arc-github, grafana-admin" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="eso" value="&lt;b&gt;External Secrets Operator&lt;/b&gt; 2.13.0&lt;br&gt;ns external-secrets, KSA external-secrets (WI)&lt;br&gt;-&gt; K8s secret arc-github" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="560" y="700" width="300" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="grafana" value="&lt;b&gt;Grafana&lt;/b&gt; 14.3.1 (ns monitoring)&lt;br&gt;KSA grafana (WI): roles/monitoring.viewer&lt;br&gt;ClusterIP, reached by kubectl port-forward&lt;br&gt;dashboards cluster.json, serverless.json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontSize=10;" vertex="1" parent="1">
-          <mxGeometry x="560" y="800" width="300" height="80" as="geometry" />
+        <mxCell id="grafana" value="&lt;b&gt;Grafana&lt;/b&gt; 13.3.0 on Cloud Run, behind IAP&lt;br&gt;SA grafana-run: roles/monitoring.viewer&lt;br&gt;HTTPS, admitted Google accounts only&lt;br&gt;dashboards cluster.json, serverless.json" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="560" y="1150" width="360" height="90" as="geometry" />
         </mxCell>
         <mxCell id="scaleset" value="&lt;b&gt;Runner scale set arc-{env}&lt;/b&gt; (ns arc-runners)&lt;br&gt;minRunners 0, maxRunners 2 (runner_max_count)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="920" y="610" width="320" height="60" as="geometry" />
@@ -163,7 +163,7 @@
         <mxCell id="trace" value="&lt;b&gt;Cloud Trace&lt;/b&gt; (API v2 batchWrite)&lt;br&gt;one span per function, one trace ID:&lt;br&gt;proxy -&gt; draw-worker -&gt; snapshot-notifier" style="sketch=0;html=1;aspect=fixed;strokeColor=none;shadow=0;fillColor=#4285F4;verticalLabelPosition=bottom;verticalAlign=top;labelPosition=center;align=center;fontSize=10;shape=mxgraph.gcp2.trace;" vertex="1" parent="1">
           <mxGeometry x="1700" y="1470" width="50" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="monitoring" value="&lt;b&gt;Cloud Monitoring&lt;/b&gt; + Managed Prometheus&lt;br&gt;dashboards: Canvas Serverless Application&lt;br&gt;Dashboard, {vpc}-gke-overview; Grafana in GKE" style="sketch=0;html=1;aspect=fixed;strokeColor=none;shadow=0;fillColor=#4285F4;verticalLabelPosition=bottom;verticalAlign=top;labelPosition=center;align=center;fontSize=10;shape=mxgraph.gcp2.cloud_monitoring;" vertex="1" parent="1">
+        <mxCell id="monitoring" value="&lt;b&gt;Cloud Monitoring&lt;/b&gt; + Managed Prometheus&lt;br&gt;dashboards: Canvas Serverless Application&lt;br&gt;Dashboard, {vpc}-gke-overview; Grafana on Cloud Run" style="sketch=0;html=1;aspect=fixed;strokeColor=none;shadow=0;fillColor=#4285F4;verticalLabelPosition=bottom;verticalAlign=top;labelPosition=center;align=center;fontSize=10;shape=mxgraph.gcp2.cloud_monitoring;" vertex="1" parent="1">
           <mxGeometry x="1965" y="1465" width="45" height="50" as="geometry" />
         </mxCell>
         <mxCell id="alerts" value="&lt;b&gt;Alert policies -&gt; e-mail&lt;/b&gt; (one channel per team member)&lt;br&gt;app: functions 5xx rate &gt; 5 %, messages sent to a DLQ&lt;br&gt;(pixel-draw-events-dlq or snapshot-ready-dlq),&lt;br&gt;draw-worker-sub oldest unacked message &gt; 60 s&lt;br&gt;cluster: node CPU / memory &gt; 85 %, container restarts,&lt;br&gt;runner jobs waiting 10 min, hello 5xx" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D7AEFB;fontSize=10;align=left;spacingLeft=8;" vertex="1" parent="1">
@@ -253,11 +253,11 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e_grafana_mon" value="Cloud Monitoring API / PromQL (WI, read-only)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=9;endArrow=block;endFill=1;dashed=1;strokeColor=#8430CE;fontColor=#8430CE;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="grafana" target="monitoring">
+        <mxCell id="e_grafana_mon" value="Cloud Monitoring API / PromQL (read-only)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=9;endArrow=block;endFill=1;dashed=1;strokeColor=#8430CE;fontColor=#8430CE;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="grafana" target="monitoring">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="710" y="1160" />
-              <mxPoint x="1987" y="1160" />
+              <mxPoint x="740" y="1270" />
+              <mxPoint x="1987" y="1270" />
             </Array>
           </mxGeometry>
         </mxCell>
