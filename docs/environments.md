@@ -99,7 +99,8 @@ Both environments hold the same resources.
 
 ### Access stack, in both projects
 
-Defined in `infra/access`, applied by hand on 2026-10-23 with a project Owner's login. The design
+Defined in `infra/access`, applied by hand on 2026-10-23 with a project Owner's login (the IAP
+resources added by ADR-0023 are not applied yet). The design
 is in [ADR-0011](adr/0011-workload-identity-in-the-access-stack.md) and the behaviour in
 [infra.md](infra.md#github-actions-authentication). Each project holds the same resources:
 
@@ -113,7 +114,8 @@ is in [ADR-0011](adr/0011-workload-identity-in-the-access-stack.md) and the beha
 | Project roles of `github-apply` | Scoped least-privilege roles, `apply_project_roles` in `infra/access/main.tf` (Compute Network Admin, Kubernetes Engine Admin, Service Usage Admin, Service Account Admin, Service Account User, Project IAM Admin, Secret Manager Admin, Cloud Run Admin, Cloud Functions Admin, API Gateway Admin, Service Management Admin (#188), API Keys Admin, Storage Admin, Monitoring Admin, Logging Admin, Pub/Sub Admin, Datastore Owner, Firebase Rules Admin, Firebase Admin, Identity Platform Admin, Artifact Registry Admin); no project-wide Service Account Token Creator | Create resources and their IAM bindings without broad Editor permissions |
 | State bucket role | `roles/storage.objectAdmin` on the bucket, for both accounts | Terraform writes a lock even for a plan |
 | Impersonation bindings | `roles/iam.workloadIdentityUser` on each account | Who may use each account, as described above |
-| Enabled APIs | Cloud Resource Manager, IAM, IAM Credentials, Security Token Service, Cloud Billing, Secret Manager | Required by the federation, the budget and the secrets; left enabled on destroy |
+| Enabled APIs | Cloud Resource Manager, IAM, IAM Credentials, Security Token Service, Cloud Billing, Secret Manager, Identity-Aware Proxy | Required by the federation, the budget, the secrets and the monitoring sign-in; left enabled on destroy |
+| IAP service agent and `roles/iap.httpsResourceAccessor` (`monitoring_access.tf`) | team members and instructor | Browser access to Grafana ([ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md)); to apply by hand |
 | Secret `grafana-admin-password` | Secret Manager | Admin password of Grafana, value added by hand, `prevent_destroy` |
 | Secret `arc-github-token` | Secret Manager | Former personal token of the runner controller, read only in the rollback mode `runner_auth_type = "token"`; its versions are destroyed once the App is active, `prevent_destroy` ([ADR-0016](adr/0016-external-secrets-operator.md)) |
 | Secrets `arc-github-app-id`, `arc-github-app-installation-id`, `arc-github-app-private-key` | Secret Manager | GitHub App credentials of the runner controller, values added by hand, `prevent_destroy` (Issue #151, [ADR-0016](adr/0016-external-secrets-operator.md)) |
@@ -131,6 +133,8 @@ Created by hand, or by someone else, and not described by any code in this repos
 - **The project itself and its billing link.** The human access (team Owner, instructor Editor
   and Billing Account Viewer) is managed as code in `infra/access/members.tf`. One team member also
   holds *Project Mover* on dev, granted by hand.
+- **The OAuth consent screen and client of Identity-Aware Proxy**, created in the console
+  ([infra.md](infra.md#sign-in-with-a-google-account-identity-aware-proxy)).
 - **The state bucket** (`state_bucket_dev`, `state_bucket_prd`), created by hand before the first
   `init`, in `europe-west9`. Its properties are in [infra.md](infra.md#rules); creating one is
   described there.

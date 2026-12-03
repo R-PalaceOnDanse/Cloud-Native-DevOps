@@ -369,6 +369,47 @@ The queries were checked against the Managed Prometheus API of dev, except the r
 gateway yet, so those panels are accepted by the API but empty until a request goes through. To change a dashboard, edit it in
 Grafana, export its JSON and replace the file; a change made only in Grafana is lost at the next deploy.
 
+### Sign-in with a Google account (Identity-Aware Proxy)
+
+Browser access to Grafana goes through Identity-Aware Proxy
+([ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md)). The `access` stack enables the IAP API,
+creates the IAP service agent and gives `roles/iap.httpsResourceAccessor` to `team_members` and
+`instructor_email` (`monitoring_access.tf`). To admit or remove someone, change those variables in
+`infra/access/<env>.tfvars` through a pull request, then apply the stack by hand.
+
+The accounts are outside the organization of the projects, so IAP needs a **custom OAuth client**.
+Google does not let Terraform create it, and its secret must reach neither the repository nor a
+state. An Owner does this once per project, after applying `access`
+([custom OAuth](https://docs.cloud.google.com/iap/docs/custom-oauth-configuration)):
+
+1. [Google Auth Platform > Branding](https://console.cloud.google.com/auth/branding): **Get started**,
+   application name and support email, audience **External**.
+2. [Clients](https://console.cloud.google.com/auth/clients): create an **OAuth client ID** of type
+   **Web application**, and note its ID and secret.
+3. Edit the client and add the authorized redirect URI
+   `https://iap.googleapis.com/v1/oauth/clientIds/CLIENT_ID:handleRedirect`, with its own ID.
+4. Give the client to IAP for the whole project, from a temporary file that is deleted right after:
+
+   ```bash
+   SETTINGS="$(mktemp)"
+   cat > "$SETTINGS" <<'YAML'
+   access_settings:
+     oauth_settings:
+       client_id: CLIENT_ID
+       client_secret: CLIENT_SECRET
+   YAML
+   "${EDITOR:-nano}" "$SETTINGS"    # replace CLIENT_ID and CLIENT_SECRET
+   gcloud iap settings set "$SETTINGS" --project=teampasx-cloudnative-dev
+   rm -f "$SETTINGS"
+   ```
+
+   Google's pages write these keys both as `access_settings` and as `accessSettings`; use the other
+   form if `gcloud` refuses this one.
+
+Not verified yet ([ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md#consequences)): whether the
+consent screen can stay in *Testing*. If sign-in is refused in that state, add each admitted account
+as a test user, or publish the application.
+
 ### Clean Teardown
 
 The cluster and its node pools are declared without `prevent_destroy` or `deletion_protection`. Running `terraform destroy` on `infra/foundation` removes the runner node pool, system node pool, GKE cluster, subnets, and Cloud NAT cleanly in dependency order without leaving orphan cloud resources.
