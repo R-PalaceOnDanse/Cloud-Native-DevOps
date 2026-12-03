@@ -52,6 +52,7 @@ From `infra/serverless/iam.tf`, `pubsub.tf`, `secrets.tf`, the `function_*.tf` i
 | `github-apply` | jobs of the GitHub environment `{env}`: `terraform-run`, `frontend-deploy` | Scoped admin roles, **no Editor** (`infra/access/main.tf`); `roles/storage.objectAdmin` on the state bucket. The roles: networkAdmin, container.admin, serviceUsageAdmin, serviceAccountAdmin/User, projectIamAdmin, secretmanager.admin, run.admin, cloudfunctions.admin, apigateway.admin, servicemanagement.admin (enables the API Gateway managed service), apiKeysAdmin, storage.admin, monitoring.admin, logging.admin, pubsub.admin, datastore.owner, firebaserules.admin, firebase.admin (also deploys Hosting), identityplatform.admin, artifactregistry.admin. No project-wide serviceAccountTokenCreator |
 | KSA `external-secrets` (Workload Identity) | External Secrets Operator | `roles/secretmanager.secretAccessor` on `arc-github-token`, `arc-github-app-id`, `arc-github-app-installation-id`, `arc-github-app-private-key`, `grafana-admin-password` only |
 | KSA `grafana` (Workload Identity) | Grafana | `roles/monitoring.viewer` |
+| Team members and instructor (Google accounts, not service accounts) | browser access to Grafana | `roles/iap.httpsResourceAccessor` on the project (`infra/access/monitoring_access.tf`, [ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md)) |
 
 What to say: `github-apply` still holds broad admin roles (projectIamAdmin, secretmanager.admin). A
 Terraform identity that creates IAM bindings and secrets needs them. They are reduced by limiting
