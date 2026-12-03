@@ -321,7 +321,33 @@ Cloud Logging ([ADR-0010](adr/0010-native-gcp-observability.md)):
   - **Runner jobs waiting**: jobs assigned but not running for 10 minutes (PromQL on the `gha_*` metrics of the runner controller).
   - **Hello errors**: any 5xx response of the `hello` function.
   - Every policy emails the addresses of `alert_emails` in `<env>.tfvars` (one `google_monitoring_notification_channel` each).
-### Grafana
+### Grafana on Cloud Run
+
+[ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md) moves Grafana to Cloud Run, behind
+Identity-Aware Proxy (`infra/foundation/grafana-cloud-run.tf`). Its address is the output
+`grafana_url` of the `foundation` stack,
+`https://grafana-<project number>.europe-west1.run.app`. Sign in with a Google account admitted by
+the `access` stack ([below](#sign-in-with-a-google-account-identity-aware-proxy)): no cluster
+credentials and no password. Users are Viewers.
+
+- The service scales to zero, with one instance at most: the first page after an idle time waits for
+  Grafana to start, and anything saved only in Grafana is lost when the instance stops.
+- The image is the official `grafana/grafana`, pulled through the Artifact Registry remote
+  repository `dockerhub`.
+- The datasource and the files of `infra/foundation/dashboards/` are mounted from the secrets
+  `grafana-file-*`. These files are not confidential: they are the one case where Terraform writes
+  the value of a secret, and `github-plan` may read them to refresh the state.
+
+**Order of the first deployment**, per environment: apply `access` by hand, set up the OAuth client,
+then release `foundation`. The `grafana-admin-password` secret must already have a value.
+
+**Checks after the release** (not done yet): an admitted account outside the organization opens the
+dashboards, including the runner panels; a private window without sign-in and an account without the
+grant are refused.
+
+The Grafana of the cluster, described next, stays until these checks pass in `dev` and `prd`.
+
+### Grafana in the cluster
 
 Grafana shows the cluster, the runners and the functions in one place
 ([ADR-0021](adr/0021-prometheus-and-grafana-for-monitoring.md)). It runs on the system pool, has no

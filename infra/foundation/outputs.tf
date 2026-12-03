@@ -37,3 +37,8 @@ output "cluster_id" {
   value       = google_container_cluster.primary.id
   description = "ID of the GKE cluster."
 }
+
+output "grafana_url" {
+  value       = local.grafana_url
+  description = "Address of Grafana on Cloud Run, behind Identity-Aware Proxy."
+}
