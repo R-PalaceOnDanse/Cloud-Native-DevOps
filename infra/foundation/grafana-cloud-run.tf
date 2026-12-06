@@ -3,7 +3,10 @@
 # and the dashboards are files, mounted from Secret Manager.
 
 locals {
-  grafana_version = "13.3.0" # the version of the chart 14.3.1 the cluster ran
+  # Created by the access stack (infra/access/grafana_secret.tf); the value is added by hand.
+  grafana_secret_name = "grafana-admin-password"
+
+  grafana_version = "13.3.0"
   grafana_service = "grafana"
   # The deterministic run.app address, known before the service exists: Grafana needs it to start.
   grafana_url = "https://${local.grafana_service}-${data.google_project.this.number}.${var.region}.run.app"
