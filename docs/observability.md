@@ -4,6 +4,39 @@ This document describes the observability stack covering both the Kubernetes run
 
 ---
 
+## Open the monitoring
+
+Everything opens in a browser with a Google account that was given access to the project.
+
+| View | dev | prd |
+|---|---|---|
+| Grafana: **Cluster and runners**, **Functions and gateway** | `grafana_url` of dev | `grafana_url` of prd |
+| Cloud Monitoring dashboards (application and cluster, under the custom ones) | [dev](https://console.cloud.google.com/monitoring/dashboards?project=teampasx-cloudnative-dev) | [prd](https://console.cloud.google.com/monitoring/dashboards?project=teampasx-cloudnative-prd) |
+| Alert policies and incidents | [dev](https://console.cloud.google.com/monitoring/alerting?project=teampasx-cloudnative-dev) | [prd](https://console.cloud.google.com/monitoring/alerting?project=teampasx-cloudnative-prd) |
+| Logs Explorer | [dev](https://console.cloud.google.com/logs/query?project=teampasx-cloudnative-dev) | [prd](https://console.cloud.google.com/logs/query?project=teampasx-cloudnative-prd) |
+| Trace explorer | [dev](https://console.cloud.google.com/traces/list?project=teampasx-cloudnative-dev) | [prd](https://console.cloud.google.com/traces/list?project=teampasx-cloudnative-prd) |
+
+The Grafana address is a Terraform output, also readable with `gcloud`:
+
+```bash
+gcloud run services describe grafana --project=teampasx-cloudnative-dev --region=europe-west1 --format='value(status.url)'
+```
+
+It exists once the release that carries [ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md) is
+deployed ([infra.md](infra.md#grafana-on-cloud-run)).
+
+| Who | Role for Grafana | Role for the console views | Declared in |
+|---|---|---|---|
+| Team member | `roles/iap.httpsResourceAccessor` | `roles/owner` | `infra/access/members.tf`, `monitoring_access.tf` |
+| Instructor | `roles/iap.httpsResourceAccessor` | `roles/editor` | the same |
+| Anyone else | none: refused | none: refused | |
+
+**A view looks empty?** The functions scale to zero, so without traffic the last hour holds nothing:
+widen the time range to 7 days, or draw a few pixels on the frontend and wait two or three minutes.
+An alert page with no incident is also empty.
+
+---
+
 ## 1. Application Dashboard (Issue #86)
 
 The application dashboard (`serverless_app` in `infra/serverless/dashboards.tf`) provides real-time visibility into the health and performance of the serverless pixel canvas pipeline.

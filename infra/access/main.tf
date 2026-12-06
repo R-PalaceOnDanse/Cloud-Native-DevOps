@@ -8,6 +8,7 @@ locals {
     "sts.googleapis.com",
     "cloudbilling.googleapis.com",
     "secretmanager.googleapis.com",
+    "iap.googleapis.com", # sign-in with a Google account in front of Grafana (ADR-0023)
   ]
 
   # Reads everything and the IAM policies, so that terraform plan can refresh the state.

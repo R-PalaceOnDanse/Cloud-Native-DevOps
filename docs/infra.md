@@ -323,31 +323,35 @@ Cloud Logging ([ADR-0010](adr/0010-native-gcp-observability.md)):
   - Every policy emails the addresses of `alert_emails` in `<env>.tfvars` (one `google_monitoring_notification_channel` each).
 ### Grafana
 
-Grafana shows the cluster, the runners and the functions in one place
-([ADR-0021](adr/0021-prometheus-and-grafana-for-monitoring.md)). It runs on the system pool, has no
-disk and no public address. Its one datasource is Cloud Monitoring, which also serves the Managed
-Prometheus data; it reads it as its own Kubernetes service account (Workload Identity, role
-`monitoring.viewer`, no key).
+Grafana shows the cluster, the runners and the functions in one place. It runs on Cloud Run behind
+Identity-Aware Proxy ([ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md),
+`infra/foundation/grafana-cloud-run.tf`). Its one datasource is Cloud Monitoring, which also serves
+the Managed Prometheus data; it reads it as the service account `grafana-run`
+(`roles/monitoring.viewer`, no key).
 
-The admin password is in Secret Manager (`grafana-admin-password`, created by the `access` stack) and
-copied into the cluster by External Secrets Operator. Add it once per environment, after the `access`
-stack is applied:
+Its address is the output `grafana_url` of the `foundation` stack,
+`https://grafana-<project number>.europe-west1.run.app`. Sign in with a Google account admitted by
+the `access` stack ([below](#sign-in-with-a-google-account-identity-aware-proxy)): no cluster
+credentials and no password. Users are Viewers.
+
+- The service scales to zero, with one instance at most: the first page after an idle time waits for
+  Grafana to start.
+- The image is the official `grafana/grafana`, pulled through the Artifact Registry remote
+  repository `dockerhub`.
+- The datasource and the files of `infra/foundation/dashboards/` are mounted from the secrets
+  `grafana-file-*`. These files are not confidential: they are the one case where Terraform writes
+  the value of a secret, and `github-plan` may read them to refresh the state.
+
+**Order of the first deployment**, per environment: apply `access` by hand, set up the OAuth client,
+add the admin password, then release `foundation`. The password is in Secret Manager
+(`grafana-admin-password`, created by the `access` stack):
 
 ```bash
 openssl rand -base64 24 | tr -d '\n' | gcloud secrets versions add grafana-admin-password \
   --project=teampasx-cloudnative-dev --data-file=-
 ```
 
-To open Grafana, read the password, then forward the port and browse to `http://localhost:3000` (user
-`admin`):
-
-```bash
-gcloud secrets versions access latest --secret=grafana-admin-password --project=teampasx-cloudnative-dev
-kubectl port-forward --namespace monitoring service/grafana 3000:80
-```
-
-To change the password, add a new version with the first command; the cluster picks it up within the
-hour.
+A new version of the password is only read by a new instance of the service.
 
 The dashboards are files in `infra/foundation/dashboards/`, loaded by Terraform with the project of the
 environment filled in. **Cluster and runners** (`cluster.json`) shows:
@@ -366,8 +370,49 @@ of the serverless stack (`infra/serverless/dashboards.tf`), with an instance cou
 
 The queries were checked against the Managed Prometheus API of dev, except the runner activity ones
 (`gha_*`), which exist once the metrics of the controller are on. Dev had no traffic on `hello` and the
-gateway yet, so those panels are accepted by the API but empty until a request goes through. To change a dashboard, edit it in
-Grafana, export its JSON and replace the file; a change made only in Grafana is lost at the next deploy.
+gateway yet, so those panels are accepted by the API but empty until a request goes through. To change a dashboard, edit its file;
+users are Viewers and nothing saved in Grafana is kept.
+
+### Sign-in with a Google account (Identity-Aware Proxy)
+
+Browser access to Grafana goes through Identity-Aware Proxy
+([ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md)). The `access` stack enables the IAP API,
+creates the IAP service agent and gives `roles/iap.httpsResourceAccessor` to `team_members` and
+`instructor_email` (`monitoring_access.tf`). To admit or remove someone, change those variables in
+`infra/access/<env>.tfvars` through a pull request, then apply the stack by hand.
+
+The accounts are outside the organization of the projects, so IAP needs a **custom OAuth client**.
+Google does not let Terraform create it, and its secret must reach neither the repository nor a
+state. An Owner does this once per project, after applying `access`
+([custom OAuth](https://docs.cloud.google.com/iap/docs/custom-oauth-configuration)):
+
+1. [Google Auth Platform > Branding](https://console.cloud.google.com/auth/branding): **Get started**,
+   application name and support email, audience **External**.
+2. [Clients](https://console.cloud.google.com/auth/clients): create an **OAuth client ID** of type
+   **Web application**, and note its ID and secret.
+3. Edit the client and add the authorized redirect URI
+   `https://iap.googleapis.com/v1/oauth/clientIds/CLIENT_ID:handleRedirect`, with its own ID.
+4. Give the client to IAP for the whole project, from a temporary file that is deleted right after:
+
+   ```bash
+   SETTINGS="$(mktemp)"
+   cat > "$SETTINGS" <<'YAML'
+   access_settings:
+     oauth_settings:
+       client_id: CLIENT_ID
+       client_secret: CLIENT_SECRET
+   YAML
+   "${EDITOR:-nano}" "$SETTINGS"    # replace CLIENT_ID and CLIENT_SECRET
+   gcloud iap settings set "$SETTINGS" --project=teampasx-cloudnative-dev
+   rm -f "$SETTINGS"
+   ```
+
+   Google's pages write these keys both as `access_settings` and as `accessSettings`; use the other
+   form if `gcloud` refuses this one.
+
+Not verified yet ([ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md#consequences)): whether the
+consent screen can stay in *Testing*. If sign-in is refused in that state, add each admitted account
+as a test user, or publish the application.
 
 ### Clean Teardown
 

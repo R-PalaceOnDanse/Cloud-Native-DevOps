@@ -53,12 +53,12 @@ flowchart LR
         subgraph SYS["system-pool (1 x e2-medium)"]
           arc["ARC controller + listener"]
           eso["External Secrets Operator"]
-          graf["Grafana"]
         end
         subgraph RUN["runner-pool (Spot, 0..2 nodes)"]
           runners["runner scale set arc-{env}<br/>ephemeral runner pods"]
         end
       end
+      graf["Cloud Run grafana (behind IAP)<br/>SA grafana-run"]
     end
 
     subgraph SRV["Serverless stack"]
@@ -98,7 +98,7 @@ flowchart LR
   arc --> runners
   runners <-->|"run PR jobs"| gh
   eso -.->|"Workload Identity"| smA
-  graf -.->|"Monitoring API (WI)"| obs
+  graf -.->|"Monitoring API (read-only)"| obs
 
   %% ---------- Discord ----------
   discord -->|"HTTPS POST /discord/interactions (Ed25519)"| gw
@@ -290,7 +290,8 @@ Dashboards (as code):
 - *Canvas Serverless Application Dashboard*: invocations, 5xx, p95 latency, Pub/Sub backlog and
   age, DLQ;
 - *{vpc}-gke-overview*: nodes per pool, CPU, memory, restarts;
-- Grafana `cluster.json` and `serverless.json`, through `kubectl port-forward`.
+- Grafana `cluster.json` and `serverless.json`, on Cloud Run behind Identity-Aware Proxy
+  ([ADR-0023](adr/0023-grafana-on-cloud-run-behind-iap.md)).
 
 Every alert e-mails the three team members. Application alerts: functions 5xx rate, messages sent
 to `pixel-draw-events-dlq` or `snapshot-ready-dlq`, oldest unacked message on `draw-worker-sub` over
@@ -313,8 +314,8 @@ to `pixel-draw-events-dlq` or `snapshot-ready-dlq`, oldest unacked message on `d
 | `fn-hello` | hello (C05 demo) | logWriter, cloudtrace.agent; accessor on `hello-greeting` |
 | `fn-build` | Cloud Build of the functions | logWriter, artifactregistry.writer, storage.objectViewer |
 | Cloud Storage service agent | bucket notification | publisher on `snapshot-ready` only |
-| KSA `external-secrets` (WI) | External Secrets Operator | accessor on the four `arc-github-*` secrets and `grafana-admin-password` |
-| KSA `grafana` (WI) | Grafana | monitoring.viewer |
+| KSA `external-secrets` (WI) | External Secrets Operator | accessor on the four `arc-github-*` secrets |
+| `grafana-run` | Grafana on Cloud Run | monitoring.viewer; accessor on `grafana-admin-password` and `grafana-file-*` |
 
 The security walk-through ([security-walkthrough.md](security-walkthrough.md)) details each
 boundary and how to prove it.
@@ -329,7 +330,7 @@ boundary and how to prove it.
 | GKE and node pools | `google_container_cluster.primary`, `google_container_node_pool.system` / `.runners` | `infra/foundation/gke.tf` |
 | ARC | `helm_release.arc_controller`, `.arc_runner`, `.arc_metrics` | `infra/foundation/helm-arc.tf` |
 | External Secrets Operator | `helm_release.external_secrets`, `.arc_secret` | `infra/foundation/helm-eso.tf` |
-| Grafana | `helm_release.grafana`, `.grafana_secret` | `infra/foundation/helm-grafana.tf` |
+| Grafana | `google_cloud_run_v2_service.grafana` | `infra/foundation/grafana-cloud-run.tf` |
 | Cluster dashboard and alerts | `google_monitoring_dashboard.cluster`, `google_monitoring_alert_policy.*` | `infra/foundation/monitoring.tf` |
 | API Gateway | `google_api_gateway_api.canvas`, `_api_config.canvas`, `_gateway.canvas` | `infra/serverless/gateway.tf`, `openapi.yaml.tftpl` |
 | Functions | `google_cloudfunctions2_function.{discord_proxy,web_draw_proxy,auth_callback,draw_worker,snapshot_notifier,hello}` | `infra/serverless/function_*.tf` |
